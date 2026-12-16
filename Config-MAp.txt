@@ -1,0 +1,474 @@
+==========
+ConfigMap:
+=============
+
+ConfigMap is used to store application configuration data separately from application code and container images.
+
+
+For example, your Java Spring Boot application needs:
+- Database URL
+- Application environment
+- Log level
+- Application port
+Instead of hardcoding these values inside your application, you can store them in a ConfigMap.
+
+
+
+2. Real-time example
+Imagine your application connects to a MySQL database.
+
+Without ConfigMap:
+
+DB_URL=jdbc:mysql://localhost:3306/ies
+
+
+The configuration is inside your application.
+
+
+With ConfigMap:
+
+ConfigMap
+DB_URL, DB_NAME, LOG_LEVEL
+
+Java Spring Boot Pod
+Reads configuration values
+
+Application runs using those configurations
+
+
+=================
+3. Create ConfigMap YAML
+File: configmap.yaml
+=========================
+apiVersion: v1
+kind: ConfigMap
+
+metadata:
+  name: springboot-config
+  namespace: ashokit-ns
+
+data:
+  DB_URL: "jdbc:mysql://mysql-service:3306/ies"
+  DB_NAME: "ies"
+  LOG_LEVEL: "INFO"
+
+
+kubectl apply -f configmap.yaml
+
+
+
+
+kubectl get configmap -n ashokit-ns
+
+kubectl describe configmap springboot-config -n ashokit-ns
+
+
+4. How to use ConfigMap in Deployment?
+You can inject ConfigMap values into containers as environment variables.
+
+
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: springboot-app
+  namespace: ashokit-ns
+
+spec:
+  replicas: 2
+
+  selector:
+    matchLabels:
+      app: springboot-app
+
+  template:
+    metadata:
+      labels:
+        app: springboot-app
+
+    spec:
+      containers:
+        - name: springboot-container
+          image: naniom1234/javawebapp:v1
+
+          envFrom:
+            - configMapRef:
+                name: springboot-config
+
+these is for all key & values for env & you need to configure a particular key-value see the below example
+
+
+What is ConfigMap in Kubernetes?
+
+"ConfigMap is a Kubernetes object used to store non-sensitive configuration data separately from application code. 
+We can inject these configurations into containers using environment variables or mount them as files. 
+This helps us manage configurations across different environments without rebuilding Docker images."
+
+
+to view Config maps USing
+
+1. Kubectl get Configmaps
+
+ot describe the daat for Config Maps:
+
+2. kubectl describe configmaps
+
+
+to configure a Particuar key in pod , not all the keys in config map file
+
+=======
+
+ConfigMap-File
+=============
+
+apiVersion: v1
+kind: ConfigMap
+
+metadata:
+  name: webapp-config-map
+
+data:
+  APP_COLOR: darkblue
+  APP_OTHER: disregard
+
+==================
+Pod
+=======
+
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  labels:
+    name: webapp-color
+  name: webapp-color
+  namespace: default
+spec:
+  containers:
+  - env:
+    - name: APP_COLOR
+      valueFrom:
+       configMapKeyRef:
+         name: webapp-config-map
+         key: APP_COLOR
+    image: kodekloud/webapp-color
+    name: webapp-color
+
+
+=====
+Secrets 
+=====
+
+--> secrets are used to store sensitive information like passwords or keys.
+
+they are 2 steps to 
+
+1. Craete secret 
+
+2. Inject to the pod
+
+
+A Kubernetes Secret is an object used to store sensitive information such as:
+- Database username
+- Database password
+- API tokens
+- SSH keys
+- TLS certificates
+
+
+Simple example:
+
+Suppose your application connects to a MySQL database.
+
+Your application needs:
+- DB_USERNAME = root
+- DB_PASSWORD = admin123
+Instead of directly writing the password inside the Pod YAML file, we store it in a Kubernetes Secret.
+
+The Pod gets the password from that Secret.
+
+
+Kubernetes Secret
+DB_USERNAME=root
+DB_PASSWORD=admin123
+
+   |
+
+Secret is injected into the Pod
+
+   |
+MySQL Application Pod
+Reads username and password
+
+=======================
+1. Create Secret --> 1. Imperative 
+============================================
+
+kubectl create secret generic db-secret \
+  --from-literal=DB_USERNAME=root \
+  --from-literal=DB_PASSWORD=admin123
+
+
+or if you write in a file and pass the file.
+
+kubectl create secret generic <secret-name> \
+  --from-file=<path-tofilr>
+
+Ex:kubectl create secret generic db-secret \
+  --from-file=db.proprties
+
+
+
+
+check the secret: kubectl get secrets
+
+Describe the Secret : kubectl describe secret db-secret
+
+View the YAml file : kubectl get secret db-secret -o yaml
+
+===================
+2. Create Secret using YAML  :declarative 
+Create secret.yaml:
+=========================
+
+while craeting a secret with a declarative approach you much specify the seceret values in  a hashed format.
+
+so you much specify the data in encoded form
+
+apiVersion: v1
+kind: Secret
+metadata:
+  name: db-secret
+type: Opaque
+data:
+  DB_USERNAME: cm9vdA==
+  DB_PASSWORD: YWRtaW4xMjM=
+
+
+Here:
+- cm9vdA== = root
+- YWRtaW4xMjM= = admin123
+
+
+=========================
+convert data into plain text to encoded
+============================
+
+You can encode values using:
+
+echo -n 'root' | base64
+
+
+Decode:
+
+echo -n 'cm9vdA==' | base64 --decode
+
+
+-->kubectl get secrets
+
+kubectl get secret db-secret -o yaml
+
+
+
+Create it:
+
+kubectl apply -f secret.yaml
+
+=============================
+Use secret inside a Pod:
+
+Method 1: Using environment variables
+
+
+apiVersion: v1
+kind: Pod
+metadata:
+  name: secret-pod
+spec:
+  containers:
+    - name: app
+      image: nginx
+      env:
+        - name: DB_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: db-secret
+              key: DB_USERNAME
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: db-secret
+              key: DB_PASSWORD
+
+
+
+or to pass all secret File :
+
+
+
+apiVersion: v1
+kind: Pod
+metadata:
+  name: simple-webapp-color
+spec:
+  containers:
+    - name: simple-webapp-color
+      image: simple-webapp-color
+      ports:
+        - containerPort: 8080
+      envFrom:
+        - secretRef:
+            name: app-secret
+
+===
+Imp
+
+envFrom:
+  - secretRef:
+      name: app-secret
+
+
+"Take ALL key-value pairs from the app-secret Secret and inject them into the container as environment variables."
+
+secretKeyRef	                secretRef
+
+Imports one specific key	Imports all keys
+Used inside env	                Used inside envFrom
+Individual environment variable	 Multiple environment variables
+
+Remember this for interviews:
+- env + secretKeyRef = One specific Secret key.
+- envFrom + secretRef = All Secret keys.
+
+=========================================
+In the previous example, we used Secrets as environment variables (envFrom).
+
+Now we are using Secrets as files inside the container.
+
+Let's understand it step by step.
+
+Your Kubernetes Secret is named app-secret.
+
+It contains three keys:
+- DB_Host
+- DB_User
+- DB_Password
+Instead of injecting these values as environment variables, Kubernetes creates files for each Secret key inside the container.
+
+How Secret Volume works
+
+Secret: app-secret
+DB_Host | DB_User | DB_Password
+
+Volume
+app-secret-volume
+
+Inside the container
+/opt/app-secret-volumes/
+
+ DB_Host
+
+ DB_User
+
+ DB_Password
+
+
+
+volumes:
+  - name: app-secret-volume
+    secret:
+      secretName: app-secret
+
+===================
+
+Flow for volume
+=======================
+
+
+
+Create directory
+
+mkdir secret-volume
+
+
+
+Create Secret file
+
+vi secret.yaml
+
+
+
+Create Secret
+
+kubectl apply -f secret.yaml
+
+
+
+Create Pod file
+
+vi pod.yaml
+
+
+
+Create Pod
+
+kubectl apply -f pod.yaml
+
+
+
+Enter container
+
+kubectl exec -it secret-volume-pod -- bash
+
+
+
+Read Secret files
+
+cat /etc/db-secret/DB_USERNAME
+
+
+mkdir secret-volume
+cd secret-volume
+
+vi secret.yaml
+
+
+
+apiVersion: v1
+kind: Secret
+metadata:
+  name: db-secret
+type: Opaque
+data:
+  DB_USERNAME: cm9vdA==
+  DB_PASSWORD: YWRtaW4xMjM=
+
+kubectl apply -f secret.yaml
+
+vi pod.yaml
+
+
+
+apiVersion: v1
+kind: Pod
+metadata:
+  name: secret-volume-pod
+spec:
+  containers:
+    - name: nginx
+      image: nginx
+      volumeMounts:
+        - name: db-volume
+          mountPath: /etc/db-secret
+          readOnly: true
+
+  volumes:
+    - name: db-volume
+      secret:
+        secretName: db-secret
+
+
+B. Container directory where Secret files are available : /etc/db-secret?  
+
+
+

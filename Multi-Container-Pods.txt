@@ -1,0 +1,411 @@
+=====
+Multi-Container-pod
+===========
+
+A Multi-Container Pod means running two or more containers inside a single Kubernetes Pod.
+
+Normally, one Pod contains one container. But Kubernetes also allows multiple containers in the same Pod.
+
+Important points:
+- All containers run on the same Kubernetes node.
+- They share the same network namespace.
+- They share the same Pod IP address.
+- They can communicate using localhost.
+- They can share storage using volumes.
+- They are created and deleted together as one Pod.
+
+2. Why do we need Multi-Container Pods?
+Consider a real-time application.
+
+You have a Java application running inside one container. You also need another container to collect application logs.
+
+Instead of creating separate Pods, you can keep both containers inside one Pod.
+
+Example:
+Multi-Container Pod
+
+Pod: java-app-pod
+
+Container 1
+Java application
+
+Container 2
+Log collector
+
+
+they both are Shared network and shared volume
+
+
+Container 1 generates logs.
+
+Container 2 reads those logs and sends them to a centralized logging system.
+
+
+
+==================
+Design Patterns:
+==============
+
+1. INIT Containers:
+
+Init Containers in Kubernetes are containers that run before the main application containers start.
+
+Their main purpose is to perform some initialization tasks before the application starts
+
+Before starting the Java application, you need to:
+- Check whether the database is available.
+- Download some configuration files.
+- Create required directories.
+- Perform initial setup.
+
+
+Instead of writing all these tasks inside the main application, we can use an Init Container.
+
+
+Step 1: Init Container
+Checks database availability
+          |
+Init container completed successfully
+
+          |
+
+Step 2: Main Application Container
+Java application starts
+
+Important: The main application container will not start until all Init Containers complete successfully.
+
+
+================
+Sidecar Container
+==========
+A Sidecar Container is an additional container running inside the same Pod as the main application container.
+
+Its job is to support the main application by performing additional tasks.
+
+it continues to run through the life cycle of the pod.
+
+The main application starts after the side car Container Starts
+For example:
+- Main container runs a Java application.
+- Sidecar container collects application logs.
+- Sidecar sends logs to a centralized logging system.
+Both containers run together inside the same Pod.
+
+
+2. Real-time example
+Suppose your company runs a Java application in Kubernetes.
+
+Your application generates logs:
+
+Application started
+User logged in
+Database connected
+Error occurred
+
+How do we collect these logs?
+
+We can use a Sidecar Container.
+
+
+Pod: java-app-pod
+
+Main Container
+Java application
+Generates logs
+   |
+
+Sidecar Container
+Log collector
+Reads logs
+
+   |
+
+Shared Volume
+Both containers access the same log files
+    |
+Centralized Logging System
+Stores and analyzes logs
+
+
+4. Init Container vs Sidecar Container
+Feature	          Init Container	         Sidecar Container
+Execution	Before application	     Alongside application
+Purpose	         Initialization	               Application support
+Duration	Usually exits after task	Usually keeps running
+Example	       Database readiness check	          Log collector
+Multiple containers	Run sequentially	Run concurrently
+
+
+
+Init Container = Prepare before starting.
+
+Sidecar Container = Support while running.
+
+
+
+why Kubernetes puts a Sidecar inside initContainers.
+1. First understand the problem
+Normally, Sidecar containers are placed inside containers.
+
+But sometimes we need the Sidecar to start before the main application.
+
+Example:
+- Main container: Java application.
+- Sidecar: Log collector.
+We want the log collector ready before Java starts generating logs.
+
+2. Solution: Native Sidecar Container
+Kubernetes introduced a feature called Native Sidecar Containers.
+
+We define the Sidecar inside initContainers and add:
+
+restartPolicy: Always :B. Makes it run continuously alongside the main application.
+
+
+
+spec:
+  initContainers:
+    - name: log-shipper
+      image: busybox
+      restartPolicy: Always
+
+  containers:
+    - name: java-app
+      image: java-app
+
+
+Step 1: Sidecar starts first
+
+Log collector starts
+
+Step 2: Main application starts
+
+Java application starts
+
+Step 3: Both run together
+
+Log collector supports Java application
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+===============
+Co-located -pods : it contain smultiple Containers and we need to share the files . some containers are start or stop 
+
+===============
+Co-located Containers means two or more containers running together inside the same Kubernetes Pod.
+
+They are located together and share certain resources
+
+
+"We use co-located containers when multiple containers are tightly coupled and need to share network resources,
+ communicate through localhost, or share storage. Kubernetes schedules them together inside one Pod."
+
+apiVersion: v1
+kind: Pod
+metadata:
+  name: colocated-pod
+
+spec:
+  containers:
+    - name: nginx
+      image: nginx
+
+    - name: busybox
+      image: busybox
+      command: ["sh", "-c", "while true; do sleep 10; done"]
+
+1. Co-located containers
+Co-located containers means multiple containers running inside the same Pod.
+- They automatically share the Pod's network namespace and IP.
+- They can communicate using localhost.
+- They can share storage if you configure a common volume.
+- They can start and stop independently, depending on their container lifecycle.
+
+
+2. Init containers
+- Run before the main application containers.
+- Normally complete their task and exit.
+- The main application starts only after regular init containers complete successfully.
+
+3. Sidecar containers
+
+There are two types:
+Type	                Where defined	                                 When it runs
+Traditional sidecar	containers	                  Runs alongside the main app
+Native sidecar	   initContainers with restartPolicy: Always	Starts before the main app, then runs alongside it
+
+Both types automatically share the Pod's network namespace.
+
+
+=============
+Example for INIT
+=================
+
+
+apiVersion: v1
+kind: Pod
+metadata:
+  name: springboot-pod
+spec:
+  initContainers:
+    - name: init-db
+      image: busybox
+      command: ["sh", "-c", "echo Database check completed"]
+
+  containers:
+    - name: springboot
+      image: my-springboot-app
+      ports:
+        - containerPort: 8080
+
+    - name: mysql
+      image: mysql:8.0
+      env:
+        - name: MYSQL_ROOT_PASSWORD
+          value: root123
+
+
+
+Understand the YAML
+1. initContainers – runs first.
+2. init-db – performs the initialization task.
+3. After it completes, application containers start.
+4. springboot – runs Java application.
+5. mysql – runs database.
+
+===============
+Side car 
+============
+
+
+apiVersion: v1
+kind: Pod
+metadata:
+  name: springboot-pod
+spec:
+  containers:
+    - name: springboot
+      image: my-springboot-app
+      ports:
+        - containerPort: 8080
+
+    - name: mysql
+      image: mysql:8.0
+      env:
+        - name: MYSQL_ROOT_PASSWORD
+          value: root123
+
+    - name: sidecar
+      image: busybox
+      command: ["sh", "-c", "while true; do echo Sidecar running; sleep 10; done"]
+
+
+Understand the YAML
+1. Spring Boot – runs the Java application.
+2. MySQL – runs the database.
+3. Sidecar – runs alongside the Spring Boot application and performs helper tasks.
+All three containers run inside the same Pod and share its network.
+
+==============
+native-sidecar
+=============
+
+
+apiVersion: v1
+kind: Pod
+metadata:
+  name: springboot-pod
+spec:
+  initContainers:
+    - name: native-sidecar
+      image: busybox
+      restartPolicy: Always
+      command: ["sh", "-c", "while true; do echo Sidecar running; sleep 10; done"]
+
+  containers:
+    - name: springboot
+      image: my-springboot-app
+      ports:
+        - containerPort: 8080
+
+Understand the YAML:
+
+initContainers – Native Sidecar is defined here.
+
+restartPolicy: Always – keeps the sidecar running.
+
+Sidecar starts first.
+
+Spring Boot application starts after the sidecar has started.
+
+Sidecar continues running alongside Spring Boot.
+
+When the main application container terminates, Kubernetes stops the Native Sidecar.
+
+
+=========================
+Important
+================
+
+This diagram shows how Kubernetes application logs are stored and viewed using Elasticsearch and Kibana.
+1. Understand the three components
+
+1. Application Pod
+
+Your Java Spring Boot application runs inside this Pod. It generates logs.
+
+
+2. Elasticsearch
+
+Stores and searches application logs.
+
+
+3. Kibana
+
+Displays logs in a user-friendly dashboard.
+
+
+
+2. Real-time example
+
+Imagine your Spring Boot application has an error:
+ERROR: Database connection failed
+
+
+What happens?
+Spring Boot Pod
+Generates application logs
+
+Elasticsearch
+Stores and indexes logs
+
+Kibana
+Shows logs in dashboards
+
+Developer 
+Views and investigates errors
+
+
+3. Remember for interviews
+- Elasticsearch = Stores and searches logs.
+- Kibana = Visualizes logs.
+- Logstash / Fluent Bit = Can collect and forward logs to Elasticsearch.
+This combination is commonly called the ELK Stack (Elasticsearch, Logstash, Kibana).
+
+
+
+
+
+

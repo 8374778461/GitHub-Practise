@@ -1,0 +1,843 @@
+Docker ---> Containerization Platform 
+
+Note : Packaging the appcode and dependencies which are used for running application in a single unit 
+
+Kubernates --> orchestration Platform
+
+Note: which is managing the containers.
+
+
+kubernates : simplifies the deployment, scaling, and management of containerized  through automation.
+
+1. Work nodes ----> That carry Containers 
+
+2. master nodes ---> monitor and manages the work nodes.
+
+Kubernetes Cluster
+│
+├──master node -- Control Plane (Brain)
+│
+├── Worker Node 1
+│   └── Pods
+│
+├── Worker Node 2
+│   └── Pods
+│
+└── Worker Node 3
+    └── Pods
+
+
+
+====================
+Master Node
+============
+
+1. The master node contains several control plane components that manage the entire Kubernetes cluster
+
+
+Kubernetes Cluster
+│
+├── Master Node / Control Plane 🧠
+│   ├── API Server
+│   ├── Scheduler
+│   ├── Controller Manager
+│   └── etcd
+│
+├── Worker Node 1
+│   └── Pods
+│
+├── Worker Node 2
+│   └── Pods
+│
+└── Worker Node 3
+    └── Pods
+
+
+
+It keeps track of all nodes, decides where applications should run, and continuously monitors the cluster
+
+Components :
+
+1. API Server
+2. Controller 
+3. Schedular 
+4. ETCD 
+
+To deploy our application in k8S we need to commuicate with control plane 
+=============
+1. API Server:
+==============
+
+ API Server is the entry point of the Kubernetes cluster
+We communicate with the API Server using kubectl.
+It receives requests from users.
+It validates and processes requests.
+It stores cluster state in ETCD.
+
+API Server receives your request, validates it and stores the Deployment information in ETCD.
+
+ETCD stores something like:
+Information	Value
+Application	Java App
+Desired replicas	3
+Current replicas	0
+
+This is the desired state: 3 Pods should be running.
+
+
+==============
+2. Scheduler
+============
+
+   - Assigns pods to worker nodes.
+
+Scheduler watches the API Server for newly created Pods that don't have a node assigned.
+It identifies a suitable worker node.
+It considers CPU, memory, resource requests, taints, tolerations and affinity
+It informs the API Server about the selected node.
+
+==========================
+3. Controller Manager
+===========================
+Continuously monitors the cluster.
+Checks the desired state against the actual state.
+Takes corrective action if they don't match..
+
+You create a Deployment with 3 replicas.
+replicas: 3
+
+Suppose one Pod fails
+Controller Manager ensures the desired state is maintained by coordinating the relevant controllers, which request a replacement Pod through the API Server.
+
+==============
+4. ETCD
+==============
+
+- ETCD is a distributed key-value database.
+- Stores Kubernetes cluster information.
+- Stores configuration, desired state and cluster state.
+- API Server communicates with ETCD to read and write data.
+Example: Deployment information, Pod information, Configurations and Secrets.
+
+Kubernetes Cluster = Company
+
+API Server        = Receptionist
+Scheduler         = Team Lead (assigns work)
+Controller Manager= Manager (checks work is completed)
+ETCD              = Company Database
+
+
+=================
+Worker Nodes 
+==========
+Worker Node
+│
+├── Kubelet
+├── Kube Proxy
+└── Container Runtime
+
+===============
+1. Kublet:Communicates with the API Server
+=================
+ running on every worker node.
+
+Responsibilities:
+
+Talks to API Server
+Creates pods on the node
+Monitors pod health
+Sends node status to Control Plane
+
+Example
+
+You create pod:
+
+kubectl run nginx --image=nginx
+
+API Server
+    ↓
+Kubelet
+    ↓
+Creates Nginx Pod
+
+=======================
+2. Container run time Interface :CRI (Container Runtime Interface) is a standard interface that allows Kubelet to communicate with container runtimes such as containerd and CRI-O,
+==========================
+
+When you create a pod:
+
+kubectl run nginx --image=nginx
+
+Kubelet sends requests like:
+
+Pull Image
+Create Container
+Start Container
+Stop Container
+Delete Container
+
+These requests go through CRI to the runtime.
+
+Kubelet
+|
+| "Start nginx container"
+↓
+CRI
+↓
+containerd
+↓
+Nginx Container Running
+
+===========
+3. Containered :
+==============
+
+containerd is a container runtime installed on worker nodes. It is responsible for pulling images and creating, starting, and stopping containers. Kubelet communicates with containerd through the Container Runtime Interface (CRI).
+
+What containerd does?
+
+✅ Pulls images from Docker Hub/ECR
+
+✅ Creates containers
+
+✅ Starts containers
+
+✅ Stops containers
+
+✅ Deletes containers
+
+
+✅ containerd is a Container Runtime.
+ ✅ CRI is the interface.
+ ✅ Kubelet talks to containerd through CRI
+
+=================
+4. Kube-Proxy
+==================
+
+👉 Handles networking inside the cluster.
+
+Responsibilities:
+
+Service communication
+Pod-to-Pod communication
+Load balancing requests
+
+========================
+Docker Vs Containered :
+====================
+
+Docker is a complete container platform used by developers,
+whereas containerd is the container runtime that actually
+creates and manages containers. Docker internally uses
+containerd, and Kubernetes communicates directly with
+containerd through CRI.
+
+Docker → containerd → runc → Container
+Kubelet → CRI → containerd → runc → Container
+
+
+Q: What is the difference between Docker and containerd?
+
+"Docker is a container platform used to build, package, distribute and run containerized applications. 
+containerd is a container runtime responsible for managing the container lifecycle, such as pulling images, creating and starting containers.
+ Kubernetes can communicate directly with containerd through CRI without requiring Docker Engine."
+
+Docker
+Docker helps us:
+1. Build – Build Docker images.
+2. Package – Package application and dependencies into images.
+3. Run – Run containers.
+4. Distribute – Push and pull images from registries.
+
+
+containerd
+containerd directly manages the container lifecycle:
+1. Pull images.
+2. Create containers.
+3. Start containers.
+4. Stop containers.
+5. Manage container execution
+
+=================
+Before Containered
+==============
+
+when you run  ---> docker run nginnx.
+
+Docker does many things:
+
+Pull image from Docker Hub
+Create container
+Manage networking
+Manage storage
+Start container
+
+Docker was doing everything.
+=========
+Problem
+=========
+
+Kubernetes needs only one thing:
+
+👉 Run containers
+
+It doesn't need all Docker features.
+
+So Kubernetes started using a lightweight container runtime called containerd.
+
+
+==========
+Docker 
+=========
+
+Docker CLI
+     │
+Docker Engine
+     │
+containerd
+     │
+runc
+     │
+Container
+
+docker run nginx
+Docker → containerd → runc → Container
+
+
+Containerd
+
+Containerd is only a container runtime.
+
+It can:
+
+✅ Pull Images
+
+✅ Create Containers
+
+✅ Start Containers
+
+✅ Stop Containers
+
+✅ Manage Container Lifecycle
+
+
+Suppose Kubernetes needs an Nginx Pod.
+
+Kubelet sends request:
+
+Create Nginx Container
+
+Flow:
+
+Kubelet
+ │
+ ▼
+CRI
+ │
+ ▼
+containerd
+ │
+ ▼
+runc
+ │
+ ▼
+Container Started
+
+| Docker                     | Containerd               |
+| -------------------------- | ------------------------ |
+| Full platform              | Container Runtime        |
+| Developer tool             | Kubernetes tool          |
+| Has CLI (`docker`)         | Uses `ctr`, `crictl`     |
+| Uses containerd internally | Directly runs containers |
+| More features              | Lightweight              |
+
+
+                    DOCKER
+
+   docker run nginx
+           │
+           ▼
+    ┌───────────────┐
+    │ Docker CLI    │
+    └───────┬───────┘
+            │
+            ▼
+    ┌───────────────┐
+    │ Docker Engine │
+    └───────┬───────┘
+            │
+            ▼
+    ┌───────────────┐
+    │  containerd   │
+    └───────┬───────┘
+            │
+            ▼
+    ┌───────────────┐
+    │     runc      │
+    └───────┬───────┘
+            │
+            ▼
+    ┌───────────────┐
+    │  Container    │
+    │   (nginx)     │
+    └───────────────┘
+
+
+
+         kubectl apply -f pod.yaml
+                     │
+                     ▼
+              Kubernetes
+                     │
+                     ▼
+                 Kubelet
+                     │
+                     ▼
+                   CRI
+                     │
+                     ▼
+                containerd
+                     │
+                     ▼
+                   runc
+                     │
+                     ▼
+             nginx Container
+
+
+Kubernetes directly talks to containerd because it only needs containers to run.
+
+=============================
+Why Docker is not needed?
+=======================
+
+Kubernetes only wants:
+
+✅ Pull Image
+✅ Create Container
+✅ Start Container
+✅ Stop Container
+
+containerd can do all these jobs.
+
+So Docker became an extra layer:
+Kubernetes
+↓
+Docker
+↓
+containerd
+↓
+Container
+
+Kubernetes developers removed that extra dependency and now use:
+
+
+Kubernetes
+↓
+containerd
+↓
+Container
+
+===
+ctr
+===
+
+ctr means Containerd CLI (Command Line Interface)
+
+Docker Runtime      → docker command
+Containerd Runtime  → ctr command
+
+Docker
+
+docker images
+docker ps
+docker run nginx
+
+Containerd
+
+ctr images ls
+ctr containers ls
+ctr tasks ls
+
+ctr is the native command-line tool for containerd. It is used to pull images, create containers, and manage containerd directly.
+
+
+| Feature             | CTR                        | CRI                           | CRICTL                           |
+| ------------------- | -------------------------- | ----------------------------- | -------------------------------- |
+| Full Form           | Containerd CLI             | Container Runtime Interface   | CRI Command Line Tool            |
+| Type                | Command-line tool          | Interface/Protocol            | Command-line tool                |
+| Used By             | Admins                     | Kubernetes (Kubelet)          | Kubernetes Admins                |
+| Purpose             | Manage containerd directly | Connect Kubernetes to runtime | Troubleshoot runtime through CRI |
+| Is it a command?    | ✅ Yes                      | ❌ No                          | ✅ Yes                            |
+| Talks to            | containerd                 | containerd, CRI-O             | CRI                              |
+| Kubernetes uses it? | ❌ No                       | ✅ Yes                         | ❌ No                             |
+| Common Commands     | `ctr images ls`            | No commands                   | `crictl ps`                      |
+| Mostly Used For     | Containerd management      | Runtime communication         | Kubernetes troubleshooting       |
+
+
+
+
+
+Admin
+ │
+ ├── ctr
+ │     │
+ │     ▼
+ │  containerd
+ │
+ └── crictl
+       │
+       ▼
+      CRI
+       │
+       ▼
+   containerd
+
+--------------------------
+
+Kubernetes
+    │
+ Kubelet
+    │
+   CRI
+    │
+containerd
+    │
+   runc
+    │
+Container
+
+
+
+CTR     = Tool for containerd
+
+CRI     = Connector between Kubernetes and containerd
+
+CRICTL  = Tool for CRI
+
+
+ctr     → Admin → containerd
+
+CRI     → Kubernetes → containerd
+
+crictl  → Admin → CRI → containerd
+
+
+Kubernetes → CRI → containerd → runc → Container
+
+Admin → crictl → CRI → containerd
+
+Admin → ctr → containerd
+
+
+
+                    Kubernetes
+                         │
+                      Kubelet
+                         │
+                        CRI
+                         │
+                     containerd
+                         │
+                        runc
+                         │
+                     Container
+
+------------------------------------------------
+
+Admin
+ │
+ ├── ctr ───────────────► containerd
+ │
+ └── crictl ─► CRI ────► containerd
+
+
+CTR is a containerd command-line tool used to manage containers directly. CRI is the interface used by Kubelet to communicate with container runtimes such as containerd.
+ CRICTL is a command-line tool that communicates with the container runtime through the CRI interface and is mainly used for Kubernetes troubleshooting.
+
+
+ctr :
+
+Directly manage containerd
+Create containers
+Manage containers
+
+
+crictl
+
+Inspect containers
+Check logs
+Check images
+Troubleshoot Kubernetes runtime
+
+
+kubectl  → Create Kubernetes resources
+
+CRI      → Bridge
+
+crictl   → Troubleshoot through the bridge
+
+ctr      → Directly manage containerd
+
+
+ctr = Manage containerd directly ✅
+
+crictl = Troubleshoot and inspect containers through CRI ✅
+
+kubectl = Create Pods/Deployments in Kubernetes ✅
+
+kubectl
+
+Used to manage Kubernetes resources:
+
+kubectl create deployment nginx --image=nginx
+kubectl get pods
+kubectl delete pod nginx
+
+Manages:
+
+Pod
+Deployment
+Service
+Ingress
+ConfigMap
+Secret
+Namespace
+
+
+ctr
+
+Used to manage containers directly in containerd:
+
+ctr images ls
+ctr image pull nginx
+ctr containers ls
+
+Manages:
+
+Images
+Containers
+Tasks
+Snapshots
+
+
+kubectl manages Kubernetes resources such as Pods, Deployments, and Services. ctr manages containers directly in containerd. While both can ultimately result in containers running, kubectl operates at the Kubernetes level,
+ whereas ctr operates at the container runtime level.
+
+kubectl → Cluster Level
+
+ctr      → Container Level
+
+crictl   → Troubleshooting Level
+
+
+
+                    Kubernetes
+                         │
+                      Kubelet
+                         │
+                        CRI
+                         │
+                     containerd
+                         │
+                        runc
+                         │
+                     Container
+
+------------------------------------------------
+
+Admin
+
+├── kubectl ──► Kubernetes
+
+├── crictl ───► CRI ───► containerd
+
+├── ctr ──────► containerd
+
+└── nerdctl ──► containerd
+
+| Tool    | Used For                              |
+| ------- | ------------------------------------- |
+| kubectl | Manage Kubernetes resources           |
+| ctr     | Low-level containerd management       |
+| crictl  | Kubernetes runtime troubleshooting    |
+| nerdctl | Docker-like management for containerd |
+| docker  | Docker runtime management             |
+
+=============
+Before :
+========
+
+Kubelet:
+"Hey Docker, create a container."
+
+Docker:
+"Okay containerd, create a container."
+
+containerd:
+"Okay runc, create it."
+
+
+===
+now
+====
+
+
+Kubelet:
+"Hey containerd, create a container."
+
+containerd:
+"Okay runc, create it."
+
+
+
+| Item           | What is it?           | Who uses it?     | Purpose                            |
+| -------------- | --------------------- | ---------------- | ---------------------------------- |
+| **kubectl**    | CLI Command           | Kubernetes Admin | Manage Pods, Deployments, Services |
+| **ctr**        | CLI Command           | Containerd Admin | Manage containerd directly         |
+| **crictl**     | CLI Command           | Kubernetes Admin | Troubleshoot containers/runtime    |
+| **CRI**        | Interface (Not a CLI) | Kubelet          | Communicates with containerd       |
+| **containerd** | Runtime               | Kubernetes       | Runs containers                    |
+| **Docker**     | Container Platform    | Developers       | Build and run containers           |
+| **runc**       | Low-level Runtime     | containerd       | Actually creates container process |
+
+
+
+
+containerd = Runtime installed on worker node
+
+ctr = CLI used to access containerd
+
+CRI = Interface used by Kubelet to access containerd
+
+crictl = CLI used to access containerd through CRI
+
+containerd is the software that actually pulls images, creates containers, starts containers, stops containers, and manages containers.
+
+kubectl  → Manage Kubernetes resources
+
+CRI      → Bridge between Kubelet and containerd
+
+containerd → Container Runtime
+
+ctr      → Directly manage containerd
+
+crictl   → Troubleshoot containerd through CRI
+
+
+
+
+You can explain it like this:
+- kubectl: Used to communicate with the Kubernetes API Server and manage cluster resources.
+- ctr: Used to communicate directly with containerd.
+- crictl: Used to communicate with a CRI-compatible container runtime for debugging and inspecting containers.
+
+
+Command	       Communicates with	                        Purpose
+kubectl	         Kubernetes API Server	            Manage cluster resources
+ctr	  	      containerd                 Direct  containerd operations
+crictl		      CRI runtime endpoint           Debug Pods and containers
+
+
+6. Small interview test
+Suppose your Kubernetes Pod is not running, and you want to inspect the container runtime on the worker node.
+
+Which command-line tool would you use?
+
+A. kubectl only
+
+B. ctr
+
+C. crictl
+
+D. Both B and C can be useful, depending on what you want to inspect.
+
+Try answering, bro!
+
+
+Excellent bro!
+- ctr → Directly interacts with containerd.
+- crictl → Interacts with the container runtime through CRI.
+Real-time troubleshooting example
+Suppose a Pod is stuck in ContainerCreating.
+
+On the worker node, you can use:
+
+# Check Pod sand containers
+crictl pods
+
+# Check containers
+crictl ps -a
+
+# Check container images
+crictl images
+
+# Check containerd containers
+ctr containers list
+
+# Check containerd tasks
+ctr tasks list
+
+
+
+Step-by-step theoretical flow
+Step 1: kubectl
+- First, we write a Deployment YAML file.
+- We execute kubectl apply -f deployment.yaml.
+- kubectl sends the deployment request to the Kubernetes API Server.
+Step 2: API Server
+- API Server is the entry point of the Kubernetes Control Plane.
+- It receives the request from kubectl.
+- It authenticates and authorizes the request and validates the configuration.
+- It processes the request and stores the desired state in ETCD.
+Step 3: ETCD
+- ETCD is a distributed key-value database.
+- It stores Kubernetes cluster information.
+- It stores the desired state of resources, such as Deployment configurations and Pod information.
+Step 4: Controller Manager
+- Controller Manager continuously monitors the cluster.
+- The Deployment Controller identifies how many replicas are required.
+- Suppose we request 3 replicas, it ensures that 3 Pod objects are created through the API Server.
+Step 5: Scheduler
+- Scheduler watches for newly created Pods that are not assigned to any worker node.
+- It identifies suitable worker nodes based on CPU, memory, affinity, taints and tolerations.
+- It selects a suitable worker node and informs the API Server about the node assignment.
+Step 6: Kubelet
+- Kubelet runs on every worker node.
+- It watches the API Server for Pods assigned to its node.
+- It receives the Pod specification.
+- It communicates with the container runtime through CRI.
+Step 7: Container Runtime (containerd)
+- containerd receives container lifecycle requests through CRI.
+- It pulls the required container image if it is not already available.
+- It creates and manages the container.
+Step 8: runc
+- containerd uses a low-level runtime such as runc.
+- runc creates and starts the container using Linux kernel features such as namespaces and cgroups.
+Step 9: Application starts
+- Your Java application starts inside the container.
+- Kubelet monitors the Pod and container health.
+- Kubernetes updates the Pod status through the API Server.
+Step 10: Kube-proxy
+- Kube-proxy helps manage network rules for Kubernetes Services.
+- It enables network traffic to reach the appropriate backend Pods.
+
+
+"When I deploy an application, I use kubectl to send a request to the API Server. The API Server validates the request and stores the desired state in ETCD.
+
+The Deployment Controller ensures the required Pod objects are created. The Scheduler assigns those Pods to suitable worker nodes.
+
+Then Kubelet receives the Pod specifications and communicates with containerd through CRI. containerd uses runc to start the containers, and finally my application runs inside the container."
+
+
+
+
+
+
+
+
+
+
+
+

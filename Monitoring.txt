@@ -1,0 +1,153 @@
+Monitoring :
+
+
+Monitoring means continuously checking the health and performance of our Kubernetes cluster and applications.
+
+For example, imagine you deployed a Java application in an EKS cluster.
+
+You want to know:
+
+- How much CPU is being used?
+- How much memory is being used?
+- How many Pods are running?
+- Is any Node down?
+- Is the application responding properly?
+Monitoring helps us identify these problems.
+
+"Monitoring is the process of continuously checking the health and performance of Kubernetes clusters, nodes, pods and applications using metrics 
+such as CPU, memory and availability."
+
+2. What is Logging?
+Logging means checking application or system messages to understand what is happening internally.
+
+For example, your Java application Pod is crashing.
+
+You want to know:
+- Why is the application crashing?
+- Is there a database connection issue?
+- Is there an application error?
+- Is there any exception?
+We use logs to identify the actual problem.
+
+"Logging helps us identify errors and troubleshoot issues by collecting application and system message
+
+
+Example:
+
+Your Pod is consuming 95% CPU.
+- Monitoring tells you CPU usage is 95%.
+- Logging helps you investigate what the application is doing.
+
+
+Important Monitoring Tools :
+
+1. Metrics Server :
+
+Collects CPU and memory usage from Kubernetes Nodes and Pods.
+
+Command:
+
+kubectl top nodes
+kubectl top pods
+
+
+2. Prometheus
+
+Collects and stores metrics from Kubernetes and applications.
+
+Example: CPU usage, memory usage, request count.
+
+
+5. What is Centralized Logging?
+Imagine you have 10 Kubernetes Nodes and 100 Pods.
+
+If an application fails, checking logs on every Node individually is difficult.
+
+Instead, we collect all logs in one central location.
+
+Example architecture:
+
+Kubernetes Cluster
+Multiple Nodes and Pods generate logs
+
+Fluent Bit
+Collects and forwards logs
+
+Elasticsearch
+Stores and indexes logs
+
+Kibana
+Searches and visualizes logs
+
+
+This is called the EFK Stack:
+- E = Elasticsearch
+- F = Fluentd / Fluent Bit
+- K = Kibana
+
+
+6. What is Alerting?
+Alerting means notifying the DevOps team when something goes wrong.
+
+Example:
+- Node CPU usage is too high.
+- Memory usage is too high.
+- Application Pod is continuously restarting.
+- Node becomes unavailable.
+Alertmanager can send notifications when Prometheus alert rules fire.
+
+
+
+7. Important commands for interviews
+Command	Purpose
+kubectl top nodes	Check Node CPU and memory
+kubectl top pods	Check Pod CPU and memory
+kubectl logs pod-name	View Pod logs
+kubectl logs -f pod-name	Follow live logs
+kubectl describe pod pod-name	Check Pod details and events
+kubectl exec -it pod-name -- /bin/sh	Enter a running container
+
+
+====
+Meric Server
+====
+
+
+Metric server rerives mertics from each kubernaes nodes and pods aggeregaes them and sores in memory.
+
+Note that he metrics servere is only an in -memory monittoring solution and does not storeteh mertics on he disk and as a result you acnnot see hisorical performance daata.
+
+
+HoW will ge the metrics ?
+Kublet contaians a C advisor it is responsible for rtetrieving performance mertics from pods and ``expodsing them through the kublet API.
+
+So kublet API to make the metrics available for the metrics Server.
+
+Kubectl top nodes
+
+Kubectl top pods
+
+=============
+Logging Mechanisms
+=================
+
+kubectl logs -f <yaml>
+
+if two containers are running in one pod you need to logs for coapplication we mentioned container name explicity.\
+
+Pod Naame : event-simulator-Pod
+
+EX:1. container-1: event-Simulator 
+
+container 2: some-image-Processor
+
+so we run explicity :
+
+kubectl logs -f event-simulator-pod event-simulator.
+kubectl logs - f event-simulator-pod image-Processor.
+
+
+
+
+
+

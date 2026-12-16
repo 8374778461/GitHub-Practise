@@ -1,0 +1,149 @@
+Security :
+
+Kubeconfig is a configuration file used by kubectl to connect to a Kubernetes cluster.
+
+For example, when you execute:
+kubectl get pods
+
+How does kubectl know:
+- Which Kubernetes cluster to connect to?
+- Which API Server to contact?
+- Which user credentials to use?
+- Which namespace to use by default?
+The answers are available in the kubeconfig file.
+
+2. Where is the kubeconfig file?
+In Linux:~/.kube/config
+
+3. What does kubeconfig contain?
+There are 3 important sections:
+
+
+Section           	Meaning
+Clusters	Which Kubernetes cluster do you want to connect to?
+Users	Which user credentials will you use to authenticate?
+Contexts	Which user connects to which cluster, and which namespace should be used?
+
+
+
+Context
+Cluster + User + Namespace
+Tells kubectl which combination to use.
+
+
+================
+Best Example for Kube config
+=================================
+
+
+apiVersion: v1
+kind: Config
+
+clusters:
+- name: dev-eks
+  cluster:
+    server: https://dev-api.example.com
+    certificate-authority-data: BASE64_CA_CERTIFICATE
+
+- name: prod-eks
+  cluster:
+    server: https://prod-api.example.com
+    certificate-authority-data: BASE64_CA_CERTIFICATE
+
+users:
+- name: dev-user
+  user:
+    exec:
+      apiVersion: client.authentication.k8s.io/v1
+      command: aws
+      args:
+        - eks
+        - get-token
+        - --cluster-name
+        - dev-eks
+        - --region
+        - ap-south-1
+
+- name: prod-user
+  user:
+    exec:
+      apiVersion: client.authentication.k8s.io/v1
+      command: aws
+      args:
+        - eks
+        - get-token
+        - --cluster-name
+        - prod-eks
+        - --region
+        - ap-south-1
+
+contexts:
+- name: dev-context
+  context:
+    cluster: dev-eks
+    user: dev-user
+    namespace: development
+
+- name: prod-context
+  context:
+    cluster: prod-eks
+    user: prod-user
+    namespace: production
+
+current-context: dev-context
+
+
+There are 2 clusters and 2 users --> dev & prod
+
+Based on current-context: dev-context this will execute the Clusters [This is important bro]
+
+2. Understand this real-time example
+
+Section	    DEV	              PROD
+
+Cluster	   dev-eks	      prod-eks
+User	   dev-user	      prod-user
+Context	    dev-context	      prod-context
+Namespac  development	      production
+
+=================
+3. How do you switch clusters?
+Initially, current context is:
+
+current-context: dev-context
+
+Switch to production:
+
+kubectl config use-context prod-context
+
+Check current context:
+kubectl config current-context
+
+Get production Pods:
+kubectl get pods
+
+Switch back to development:
+
+kubectl config use-context dev-context
+
+
+
+Question: How do you manage multiple Kubernetes clusters?
+
+Answer:
+
+"I use kubeconfig to manage multiple Kubernetes clusters. 
+It contains cluster details, user authentication information and contexts.
+ I create separate contexts for Dev and Production environments and switch between them using kubectl config use-context."
+
+
+
+
+
+
+
+
+
+
+
+
